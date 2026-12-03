@@ -43,7 +43,9 @@ router.get('/indicators', async (req, res) => {
       let query = supabase
         .from('market_indicator_snapshots')
         .select('symbol,provider,last_price,change,change_percent,avg_volume,candles,fetched_at')
-        .order('fetched_at', { ascending: false });
+        .order('fetched_at', { ascending: false })
+        // Sem limite, a tabela de snapshots cresce e a resposta fica lenta (e pesada) a cada consulta.
+        .limit(symbols.length > 0 ? symbols.length * 3 : 120);
 
       if (symbols.length > 0) {
         query = query.in('symbol', symbols);
