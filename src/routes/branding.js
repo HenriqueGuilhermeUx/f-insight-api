@@ -1,5 +1,16 @@
 const express = require('express');
 const router = express.Router();
+const { requireAuthenticatedUser, requireRoles } = require('../services/authMiddleware');
+
+// Só o admin do próprio escritório altera a marca dele (antes qualquer pessoa podia trocar a marca de qualquer escritório).
+function requireOwnTenant(req, res, next) {
+  const target = String(req.params.tenantId || req.body?.tenantId || '').trim();
+  if (!target || !req.authUser?.tenantId || target !== String(req.authUser.tenantId)) {
+    return res.status(403).json({ ok: false, error: 'FORBIDDEN_TENANT' });
+  }
+  return next();
+}
+
 
 const defaultBranding = {
   tenantId: 'demo',
@@ -36,7 +47,7 @@ router.get('/current', (req, res) => {
   res.json(brandingStore.get(tenantId) || defaultBranding);
 });
 
-router.post('/current', (req, res) => {
+router.post('/current', requireAuthenticatedUser, requireRoles('admin'), requireOwnTenant, (req, res) => {
   const branding = buildBranding(req.body);
   brandingStore.set(branding.tenantId, branding);
   res.json({ success: true, tenant: branding });
@@ -48,7 +59,7 @@ router.get('/:tenantId', (req, res) => {
   res.json(branding);
 });
 
-router.post('/:tenantId', (req, res) => {
+router.post('/:tenantId', requireAuthenticatedUser, requireRoles('admin'), requireOwnTenant, (req, res) => {
   const branding = buildBranding({ ...req.body, tenantId: req.params.tenantId });
   brandingStore.set(branding.tenantId, branding);
   res.json({ success: true, tenant: branding });
