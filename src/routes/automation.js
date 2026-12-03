@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { supabase, isSupabaseEnabled } = require('../services/supabaseClient');
+const { requireAutomationSecret } = require('../services/automationAuth');
 
 function now() {
   return new Date().toISOString();
@@ -46,7 +47,7 @@ router.get('/health', (req, res) => {
   });
 });
 
-router.post('/log', async (req, res) => {
+router.post('/log', requireAutomationSecret, async (req, res) => {
   try {
     const result = await logAutomationEvent({
       source: req.body?.source || 'n8n',
@@ -58,11 +59,11 @@ router.post('/log', async (req, res) => {
 
     res.json(result);
   } catch (error) {
-    res.status(500).json({ ok: false, error: 'Failed to log automation event', message: error.message });
+    res.status(500).json({ ok: false, error: 'Failed to log automation event', });
   }
 });
 
-router.post('/office-activated', async (req, res) => {
+router.post('/office-activated', requireAutomationSecret, async (req, res) => {
   try {
     const result = await logAutomationEvent({
       source: 'n8n',
@@ -84,11 +85,11 @@ router.post('/office-activated', async (req, res) => {
       ],
     });
   } catch (error) {
-    res.status(500).json({ ok: false, error: 'Failed to activate office automation', message: error.message });
+    res.status(500).json({ ok: false, error: 'Failed to activate office automation', });
   }
 });
 
-router.post('/client-alert', async (req, res) => {
+router.post('/client-alert', requireAutomationSecret, async (req, res) => {
   try {
     const result = await logAutomationEvent({
       source: 'n8n',
@@ -104,7 +105,7 @@ router.post('/client-alert', async (req, res) => {
       message: 'Client alert event registered. Use n8n to send email, WhatsApp or internal notification.',
     });
   } catch (error) {
-    res.status(500).json({ ok: false, error: 'Failed to register client alert', message: error.message });
+    res.status(500).json({ ok: false, error: 'Failed to register client alert', });
   }
 });
 

@@ -57,7 +57,7 @@ const corsOptions = {
     return callback(new Error(`CORS blocked origin: ${origin}`));
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-FInsight-Internal-Key'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-FInsight-Internal-Key', 'X-FInsight-Automation-Secret'],
 };
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
