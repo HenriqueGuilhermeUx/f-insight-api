@@ -3,6 +3,7 @@ const { dataSupabase: supabase, isDataSupabaseEnabled: isSupabaseEnabled } = req
 const { refreshMacroData, getMacroData } = require('./macroService');
 
 const FINNHUB_BASE = 'https://finnhub.io/api/v1';
+const BRAPI_BASE = process.env.BRAPI_BASE_URL || 'https://brapi.dev/api';
 const YAHOO_CHART_BASE = 'https://query1.finance.yahoo.com/v8/finance/chart';
 const DEFAULT_NEWS_CATEGORIES = ['general', 'forex', 'crypto', 'technology'];
 const DEFAULT_SYMBOLS = ['PETR4.SA', 'VALE3.SA', 'ITUB4.SA', 'BBDC4.SA', 'WEGE3.SA'];
@@ -247,6 +248,54 @@ function calculateIndicators(close, high, low, open, volume, timestamps) {
   };
 }
 
+async function fetchBrapiSymbolIndicators(symbol) {
+  const token = process.env.BRAPI_TOKEN;
+  if (!token) throw new Error('BRAPI_TOKEN not configured');
+
+  // A brapi usa o ticker sem o sufixo .SA. O plano gratuito aceita 1 ativo por chamada e histórico de 3 meses.
+  const ticker = String(symbol || '').trim().toUpperCase().replace(/\.SA$/i, '');
+  if (!ticker || ticker.includes('-')) throw new Error(`Ticker fora da B3: ${symbol}`);
+
+  const response = await axios.get(`${BRAPI_BASE}/quote/${encodeURIComponent(ticker)}`, {
+    params: { range: process.env.BRAPI_RANGE || '3mo', interval: '1d' },
+    headers: { Authorization: `Bearer ${token}` },
+    timeout: 12000,
+  });
+
+  const result = response.data?.results?.[0];
+  if (!result) throw new Error(`Sem dados da brapi para ${ticker}`);
+
+  const history = Array.isArray(result.historicalDataPrice) ? [...result.historicalDataPrice] : [];
+  history.sort((a, b) => Number(a?.date || 0) - Number(b?.date || 0));
+  const pick = (key) => history.map((row) => (row && typeof row[key] === 'number' ? row[key] : null));
+  const indicators = calculateIndicators(
+    pick('close'), pick('high'), pick('low'), pick('open'), pick('volume'),
+    history.map((row) => Number(row?.date || 0)),
+  );
+
+  // Preço e variação do dia vêm direto da cotação (mais atual que o último candle).
+  const lastPrice = Number(result.regularMarketPrice);
+  if (Number.isFinite(lastPrice) && lastPrice > 0) {
+    indicators.lastPrice = lastPrice;
+    const change = Number(result.regularMarketChange);
+    const changePercent = Number(result.regularMarketChangePercent);
+    if (Number.isFinite(change)) indicators.change = change;
+    if (Number.isFinite(changePercent)) indicators.changePercent = changePercent;
+  }
+  const volume = Number(result.averageDailyVolume10Day || result.regularMarketVolume);
+  if (!indicators.avgVolume && Number.isFinite(volume)) indicators.avgVolume = volume;
+
+  if (!indicators.lastPrice) throw new Error(`Preço vazio na brapi para ${ticker}`);
+
+  return {
+    symbol,
+    provider: 'brapi',
+    providerSymbol: ticker,
+    fetchedAt: new Date().toISOString(),
+    ...indicators,
+  };
+}
+
 async function fetchFinnhubSymbolIndicators(symbol) {
   const apiKey = process.env.FINNHUB_API_KEY;
   if (!apiKey) throw new Error('FINNHUB_API_KEY not configured');
@@ -315,6 +364,12 @@ async function fetchYahooSymbolIndicators(symbol) {
 
 async function fetchSymbolIndicators(symbol) {
   const errors = [];
+
+  try {
+    return await fetchBrapiSymbolIndicators(symbol);
+  } catch (error) {
+    errors.push(`brapi: ${error.response?.status ? `status ${error.response.status}` : error.message}`);
+  }
 
   try {
     return await fetchFinnhubSymbolIndicators(symbol);
