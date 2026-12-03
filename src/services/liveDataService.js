@@ -401,7 +401,16 @@ function getCachedIndicators(symbols = []) {
 async function refreshIndicators(symbols = DEFAULT_SYMBOLS) {
   const startedAt = Date.now();
   try {
-    const batches = await Promise.allSettled(symbols.map((symbol) => fetchSymbolIndicators(symbol)));
+    // Um ativo por vez: a brapi (plano grátis) recusa pedidos simultâneos com 429.
+    const batches = [];
+    for (const [index, symbol] of symbols.entries()) {
+      if (index > 0) await new Promise((resolve) => setTimeout(resolve, Number(process.env.INDICATOR_FETCH_DELAY_MS || 1200)));
+      try {
+        batches.push({ status: 'fulfilled', value: await fetchSymbolIndicators(symbol) });
+      } catch (reason) {
+        batches.push({ status: 'rejected', reason });
+      }
+    }
     const snapshots = batches
       .filter((result) => result.status === 'fulfilled')
       .map((result) => result.value);
