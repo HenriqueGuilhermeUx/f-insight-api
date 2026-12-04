@@ -20,6 +20,7 @@ const automationRoutes = require('./routes/automation');
 const finsightAgentRoutes = require('./routes/finsightAgent');
 const internalMarketTerminalRoutes = require('./routes/internalMarketTerminal');
 const internalAdvisorIntelligenceRoutes = require('./routes/internalAdvisorIntelligence');
+const nexofficeRoutes = require('./routes/nexoffice');
 const { startCronJobs } = require('./services/cronService');
 const { isSupabaseEnabled } = require('./services/supabaseClient');
 
@@ -85,6 +86,7 @@ app.use('/api/live', liveRoutes);
 app.use('/api/billing', billingRoutes);
 app.use('/api/automation', automationRoutes);
 app.use('/api/agent', finsightAgentRoutes);
+app.use('/api/nexoffice', nexofficeRoutes);
 
 const internalMarketTerminalEnabled = process.env.INTERNAL_MARKET_TERMINAL_ENABLED === 'true';
 const internalAdvisorIntelligenceEnabled = process.env.INTERNAL_ADVISOR_INTELLIGENCE_ENABLED === 'true';
