@@ -1,6 +1,10 @@
 const express = require('express');
 const PDFDocument = require('pdfkit');
 const router = express.Router();
+const { optionalAuthenticatedUser } = require('../services/authMiddleware');
+const { dataSupabase, isDataSupabaseEnabled } = require('../services/dataSupabaseClient');
+const { defaultBranding, isUuid, loadBranding } = require('../services/brandingService');
+const { publicReadRateLimit } = require('../services/rateLimit');
 
 function normalizeHex(input, fallback) {
   const raw = String(input || fallback || '').replace('#', '').trim();
@@ -15,15 +19,40 @@ function money(value) {
   });
 }
 
-router.get('/valuation/:ticker.pdf', (req, res) => {
-  const ticker = String(req.params.ticker || 'PETR4').toUpperCase();
-  const brandName = String(req.query.brandName || 'Escritório Demo Investimentos');
-  const primaryColor = normalizeHex(req.query.primaryColor, '#22d3ee');
-  const secondaryColor = normalizeHex(req.query.secondaryColor, '#10b981');
-  const disclosure = String(
-    req.query.disclosure ||
-      'Material informativo. Não constitui recomendação individual de investimento.'
-  );
+// Marca do PDF vem do banco, do escritório da sessão autenticada — nunca de
+// query string (antes qualquer pessoa gerava PDF com a marca que quisesse).
+// Sem sessão válida, o relatório sai neutro, com a marca F-Insight.
+async function resolveReportBranding(req) {
+  const tenantId = req.authUser?.tenantId;
+  if (!tenantId || !isUuid(tenantId) || !isDataSupabaseEnabled()) {
+    return {
+      brandName: 'F-Insight',
+      primaryColor: '#22d3ee',
+      secondaryColor: '#10b981',
+      disclosure: defaultBranding.disclosure,
+    };
+  }
+  try {
+    const branding = await loadBranding(dataSupabase, tenantId);
+    if (branding) return branding;
+  } catch (error) {
+    console.warn('Report branding load failed; using neutral brand:', error.message);
+  }
+  return {
+    brandName: 'F-Insight',
+    primaryColor: '#22d3ee',
+    secondaryColor: '#10b981',
+    disclosure: defaultBranding.disclosure,
+  };
+}
+
+router.get('/valuation/:ticker.pdf', publicReadRateLimit, optionalAuthenticatedUser, async (req, res) => {
+  const ticker = String(req.params.ticker || 'PETR4').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'PETR4';
+  const branding = await resolveReportBranding(req);
+  const brandName = branding.brandName;
+  const primaryColor = normalizeHex(branding.primaryColor, '#22d3ee');
+  const secondaryColor = normalizeHex(branding.secondaryColor, '#10b981');
+  const disclosure = branding.disclosure || defaultBranding.disclosure;
 
   const currentPrice = Number(req.query.price || 38.52);
   const intrinsicValue = Number(req.query.intrinsicValue || 45.5);

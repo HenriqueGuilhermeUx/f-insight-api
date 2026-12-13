@@ -9,6 +9,17 @@ const {
   refreshNews,
 } = require('../services/liveDataService');
 const { dataSupabase: supabase, isDataSupabaseEnabled: isSupabaseEnabled } = require('../services/dataSupabaseClient');
+const { requireAuthenticatedUser, requireRoles } = require('../services/authMiddleware');
+const { refreshRateLimit, publicReadRateLimit } = require('../services/rateLimit');
+
+// Refresh manual queima cota de provedor externo (brapi/Finnhub): só
+// admin/assessor logado, com teto por usuário. Antes era público e sem
+// limite — qualquer pessoa derrubava o frescor dos dados de todo mundo.
+const manualRefreshGuards = [
+  requireAuthenticatedUser,
+  requireRoles('admin', 'advisor'),
+  refreshRateLimit,
+];
 
 function mapIndicatorRow(row) {
   return {
@@ -32,7 +43,7 @@ router.get('/status', async (req, res) => {
   }
 });
 
-router.get('/indicators', async (req, res) => {
+router.get('/indicators', publicReadRateLimit, async (req, res) => {
   const symbols = String(req.query.symbols || '')
     .split(',')
     .map((item) => item.trim().toUpperCase())
@@ -100,7 +111,7 @@ router.get('/indicators', async (req, res) => {
   }
 });
 
-router.post('/refresh', async (req, res) => {
+router.post('/refresh', ...manualRefreshGuards, async (req, res) => {
   try {
     const symbols = Array.isArray(req.body?.symbols) ? req.body.symbols : DEFAULT_SYMBOLS;
     const [news, indicators, macro] = await Promise.allSettled([
@@ -121,7 +132,7 @@ router.post('/refresh', async (req, res) => {
   }
 });
 
-router.post('/refresh/news', async (req, res) => {
+router.post('/refresh/news', ...manualRefreshGuards, async (req, res) => {
   try {
     res.json(await refreshNews());
   } catch (error) {
@@ -130,7 +141,7 @@ router.post('/refresh/news', async (req, res) => {
   }
 });
 
-router.post('/refresh/indicators', async (req, res) => {
+router.post('/refresh/indicators', ...manualRefreshGuards, async (req, res) => {
   try {
     const symbols = Array.isArray(req.body?.symbols) ? req.body.symbols : DEFAULT_SYMBOLS;
     res.json(await refreshIndicators(symbols));
@@ -140,7 +151,7 @@ router.post('/refresh/indicators', async (req, res) => {
   }
 });
 
-router.post('/refresh/macro', async (req, res) => {
+router.post('/refresh/macro', ...manualRefreshGuards, async (req, res) => {
   try {
     res.json(await refreshMacroAndPersist());
   } catch (error) {

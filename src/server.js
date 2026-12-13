@@ -25,6 +25,10 @@ const { isSupabaseEnabled } = require('./services/supabaseClient');
 
 const app = express();
 
+// Atrás do proxy do Render: sem isto, req.ip é sempre o IP do proxy e o
+// rate-limit por IP viraria um teto único compartilhado por todo mundo.
+app.set('trust proxy', 1);
+
 function buildAllowedOrigins() {
   const configured = process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(',').map((item) => item.trim()).filter(Boolean)
@@ -46,8 +50,9 @@ const allowedOrigins = buildAllowedOrigins();
 function isAllowedOrigin(origin) {
   if (!origin) return true;
   if (allowedOrigins.includes(origin)) return true;
+  // Só deploy previews do próprio site no Netlify. Antes qualquer
+  // *.netlify.app era aceito — ou seja, qualquer site de qualquer pessoa.
   if (/^https:\/\/[a-z0-9-]+--f-insight\.netlify\.app$/i.test(origin)) return true;
-  if (/^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin)) return true;
   return false;
 }
 
@@ -101,7 +106,7 @@ app.get('/', (req, res) => {
     status: 'ok',
     version: '1.7.0',
     supabase: isSupabaseEnabled(),
-    cors: { netlifyAllowed: true, configuredOrigins: allowedOrigins },
+    cors: { allowlistOnly: true, configuredOrigins: allowedOrigins },
     internalMarketTerminal: internalMarketTerminalEnabled ? 'enabled-guarded' : 'disabled',
     internalAdvisorIntelligence: internalAdvisorIntelligenceEnabled ? 'enabled-guarded' : 'disabled',
     modules: ['market-data', 'macro', 'signals', 'white-label', 'reports', 'live-cron', 'supabase-cache', 'billing', 'automation-bridge', 'finsight-agent']
@@ -114,7 +119,7 @@ app.get('/health', (req, res) => {
     timestamp: new Date().toISOString(),
     version: '1.7.0',
     supabase: isSupabaseEnabled(),
-    cors: 'netlify-enabled',
+    cors: 'allowlist',
     agent: 'enabled',
     internalMarketTerminal: internalMarketTerminalEnabled ? 'enabled-guarded' : 'disabled',
     internalAdvisorIntelligence: internalAdvisorIntelligenceEnabled ? 'enabled-guarded' : 'disabled'
@@ -127,7 +132,7 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
     version: '1.7.0',
     supabase: isSupabaseEnabled(),
-    cors: 'netlify-enabled',
+    cors: 'allowlist',
     agent: 'enabled',
     internalMarketTerminal: internalMarketTerminalEnabled ? 'enabled-guarded' : 'disabled',
     internalAdvisorIntelligence: internalAdvisorIntelligenceEnabled ? 'enabled-guarded' : 'disabled'
