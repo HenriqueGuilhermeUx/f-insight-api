@@ -5,7 +5,8 @@ const {
   dataSupabaseMode,
 } = require('./dataSupabaseClient');
 
-const WOOVI_BASE_URL = (process.env.WOOVI_BASE_URL || 'https://api.woovi.com').replace(/\/$/, '');
+const { normalizeWooviBaseUrl } = require('./wooviBaseUrl');
+const WOOVI_BASE_URL = normalizeWooviBaseUrl(process.env.WOOVI_BASE_URL);
 const WOOVI_API_KEY = process.env.WOOVI_API_KEY || process.env.WOOVI_APP_ID || process.env.OPENPIX_APP_ID;
 const APP_URL = process.env.APP_URL || process.env.FRONTEND_URL || 'https://f-insight.org';
 const INDIVIDUAL_ACCESS_DAYS = Number(process.env.BILLING_INDIVIDUAL_ACCESS_DAYS || 30);

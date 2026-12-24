@@ -3,7 +3,8 @@
 const crypto = require('crypto');
 const axios = require('axios');
 
-const WOOVI_BASE_URL = (process.env.WOOVI_BASE_URL || 'https://api.woovi.com').replace(/\/$/, '');
+const { normalizeWooviBaseUrl } = require('./wooviBaseUrl');
+const WOOVI_BASE_URL = normalizeWooviBaseUrl(process.env.WOOVI_BASE_URL);
 const PUBLIC_KEYS_URL = `${WOOVI_BASE_URL}/api/v1/webhook/public-keys`;
 const CACHE_TTL_MS = 60 * 60 * 1000;
 
