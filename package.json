@@ -15,7 +15,8 @@
     "test:user-preferences": "node scripts/testUserMarketPreferencesStore.js",
     "test:live-resilience": "node scripts/testLiveDataResilience.js",
     "test:automation-auth": "node scripts/testAutomationAuth.js",
-    "test:branding-rate-limit": "node scripts/testBrandingAndRateLimit.js"
+    "test:branding-rate-limit": "node scripts/testBrandingAndRateLimit.js",
+    "test:woovi-base": "node scripts/testWooviBaseUrl.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.50.0",
