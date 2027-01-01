@@ -15,6 +15,7 @@ const allocationSignalRoutes = require('./routes/allocationSignals');
 const brandingRoutes = require('./routes/branding');
 const reportRoutes = require('./routes/reports');
 const liveRoutes = require('./routes/live');
+const proventosRoutes = require('./routes/proventos');
 const billingRoutes = require('./routes/billing');
 const automationRoutes = require('./routes/automation');
 const finsightAgentRoutes = require('./routes/finsightAgent');
@@ -87,6 +88,7 @@ app.use('/api/signals', allocationSignalRoutes);
 app.use('/api/tenants', brandingRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/live', liveRoutes);
+app.use('/api/proventos', proventosRoutes); // gated: PROVENTOS_ENABLED=true
 app.use('/api/billing', billingRoutes);
 app.use('/api/automation', automationRoutes);
 app.use('/api/agent', finsightAgentRoutes);
